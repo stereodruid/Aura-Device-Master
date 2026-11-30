@@ -321,6 +321,7 @@ export default function App() {
   const [routineStatusFilter, setRoutineStatusFilter] = useState("ALL");
   const [selectedRoutineId, setSelectedRoutineId] = useState(null);
   const [selectedDeviceToAdd, setSelectedDeviceToAdd] = useState("");
+  const [memberSearch, setMemberSearch] = useState("");
   const [filters, setFilters] = useState({
     ...emptyFilters,
     hideProtected: true,
@@ -1101,6 +1102,14 @@ export default function App() {
                       })}
                     </ul>
                   )}
+                  <input
+                    className="group-member-search"
+                    value={memberSearch}
+                    onChange={(e) => setMemberSearch(e.target.value)}
+                    placeholder={t("searchDeviceToAdd")}
+                    aria-label={t("searchDeviceToAdd")}
+                    disabled={blocked}
+                  />
                   <div className="group-member-add-row">
                     <select
                       value={selectedDeviceToAdd}
@@ -1113,7 +1122,13 @@ export default function App() {
                           (d) =>
                             d._admEndpointId &&
                             !isGroup(d) &&
-                            !(selected._admGroupMemberEndpointIds || []).includes(d._admEndpointId),
+                            !(selected._admGroupMemberEndpointIds || []).includes(d._admEndpointId) &&
+                            (!memberSearch.trim() ||
+                              deviceName(d).toLowerCase().includes(memberSearch.trim().toLowerCase()) ||
+                              d._admEndpointId === selectedDeviceToAdd),
+                        )
+                        .sort((a, b) =>
+                          deviceName(a).localeCompare(deviceName(b), language === "de" ? "de" : "en", { sensitivity: "base", numeric: true }),
                         )
                         .map((d) => (
                           <option key={d.id} value={d._admEndpointId}>
