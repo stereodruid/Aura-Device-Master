@@ -11,8 +11,9 @@ import {
   toggleVisible,
   isProtected,
   isEcho,
-  isMissingResourceError,
-  attachDeviceGroups,
+  isGroup,
+  deviceName,
+  isMissingResourceError,  attachDeviceGroups,
   canAct,
   enrichEndpointDetails,
   summarizeRoutineActions,
@@ -319,6 +320,31 @@ test("groups are attached by a unique name and use explicit group IDs", () => {
   assert.equal(canAct(attached, "groupRemoveMember"), true);
   // Groups are always protected, so add/remove/rename previews must offer allowProtected.
   assert.equal(isProtected(attached), true);
+});
+test("groups missing from the device inventory are added from the group list", () => {
+  const known = {
+    id: "behavior-group",
+    displayName: "Living Room",
+    providerData: { categoryType: "GROUP" },
+  };
+  const result = attachDeviceGroups([known], [
+    { id: "g-room", friendlyName: { value: { text: "Living Room" } }, memberDevices: { items: [] } },
+    {
+      id: "g-vehicles",
+      friendlyName: { value: { text: "Veicoli" } },
+      memberDevices: { items: [{ id: "sensor-1" }, { id: "sensor-2" }] },
+    },
+  ]);
+  assert.equal(result.length, 2);
+  const added = result[1];
+  assert.equal(isGroup(added), true);
+  assert.equal(deviceName(added), "Veicoli");
+  assert.equal(added._admGroupId, "g-vehicles");
+  assert.deepEqual(added._admGroupMemberEndpointIds, ["sensor-1", "sensor-2"]);
+  assert.equal(canAct(added, "groupRename"), true);
+  assert.equal(attachDeviceGroups(result, [
+    { id: "g-vehicles", friendlyName: { value: { text: "Veicoli" } }, memberDevices: { items: [] } },
+  ]).length, 2);
 });
 test("group creation and rename send modern GraphQL inputs and verify by reread", async () => {
   const sent = [];

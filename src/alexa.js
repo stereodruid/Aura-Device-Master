@@ -260,12 +260,14 @@ export function attachDeviceGroups(devices, groups = []) {
     matches.push(group);
     byName.set(key, matches);
   }
-  return devices.map((device) => {
+  const used = new Set();
+  const attached = devices.map((device) => {
     if (!isGroup(device)) return device;
     const direct = byId.get(device.id) || byId.get(device._admEndpointId);
     const matches = byName.get(normalizedName(deviceName(device))) || [];
     const group = direct || (matches.length === 1 ? matches[0] : null);
     if (!group) return device;
+    used.add(group.id);
     return {
       ...device,
       _admGroupId: group.id,
@@ -273,6 +275,32 @@ export function attachDeviceGroups(devices, groups = []) {
         group.memberDevices?.items?.map((item) => item?.id).filter(Boolean) || [],
     };
   });
+  // Groups that Amazon lists but that are missing from the device inventory
+  // (e.g. new groups containing only sensors) are added from the group list.
+  const knownGroupNames = new Set(
+    devices.filter(isGroup).map((d) => normalizedName(deviceName(d))),
+  );
+  for (const group of groups) {
+    if (!group?.id || used.has(group.id)) continue;
+    const name = group.friendlyName?.value?.text || "";
+    if (knownGroupNames.has(normalizedName(name))) continue;
+    attached.push({
+      id: group.id,
+      displayName: name || group.id,
+      description: "Alexa Group",
+      manufacturerName: "Amazon",
+      providerData: { categoryType: "GROUP", deviceType: "GROUP" },
+      availability: "UNKNOWN",
+      _admEndpointId: null,
+      _admApplianceId: null,
+      _admEnablement: null,
+      _admReachability: null,
+      _admGroupId: group.id,
+      _admGroupMemberEndpointIds:
+        group.memberDevices?.items?.map((item) => item?.id).filter(Boolean) || [],
+    });
+  }
+  return attached;
 }
 
 export function enrichEndpointDetails(endpoints, details = []) {
